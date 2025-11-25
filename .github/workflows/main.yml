@@ -1,0 +1,327 @@
+
+⭐ FILE 1 — index.html
+
+Complete PWA-enabled app with encode + decrypt UI.
+
+> (I improved the UI and added a DECRYPT box for easy copy/paste between phones.)
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Binary Messenger</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<!-- PWA manifest -->
+<link rel="manifest" href="manifest.json">
+
+<style>
+body { background:#111; color:#fff; font-family:Arial; margin:0; padding:20px; }
+.container { max-width:600px; margin:auto; padding:20px; background:#222; border-radius:10px; }
+input, textarea { width:100%; padding:10px; margin:8px 0; border:none; border-radius:5px; font-size:16px; }
+button { width:100%; padding:10px; background:#0a84ff; color:white; font-size:18px;
+         border:none; border-radius:8px; cursor:pointer; }
+button:hover { background:#006fe0; }
+pre { background:#000; padding:10px; border-radius:5px; white-space:pre-wrap; word-wrap:break-word; }
+h2, h3 { text-align:center; }
+</style>
+
+</head>
+<body>
+
+<div class="container">
+    <h2>🔐 Binary Messenger (PWA)</h2>
+
+    <label>Your Message:</label>
+    <textarea id="inputText" rows="3"></textarea>
+
+    <label>Encryption Key:</label>
+    <input id="key" placeholder="Enter key">
+
+    <button onclick="sendMessage()">Encrypt Message</button>
+
+    <h3>Encrypted Output:</h3>
+    <pre id="encryptedOutput"></pre>
+
+    <hr>
+
+    <h3>Paste Encrypted Message to Decrypt:</h3>
+    <textarea id="decryptInput" rows="3"></textarea>
+
+    <label>Decryption Key:</label>
+    <input id="key2" placeholder="Same key used to encrypt">
+
+    <button onclick="decryptMessage()">Decrypt Message</button>
+
+    <h3>Decrypted Message:</h3>
+    <pre id="decodedOutput"></pre>
+</div>
+
+<script>
+// ------------------------------------
+// Custom Alphabet (letters, numbers, punctuation, space)
+// ------------------------------------
+const customMap = {
+    ...Object.fromEntries(
+        Array.from({length:26}, (_,i)=>{
+            let letter = String.fromCharCode(97+i);
+            let bin = (i+1).toString(2).padStart(5,"0");
+            return [letter, bin];
+        })
+    ),
+    " ": "111110",
+    ".": "111111",
+    ",": "111101",
+    "!": "111011",
+    "?": "111010",
+    "0": "1000000","1": "1000001","2": "1000010","3": "1000011","4": "1000100",
+    "5": "1000101","6": "1000110","7": "1000111","8": "1001000","9": "1001001"
+};
+const reverseMap = Object.fromEntries(Object.entries(customMap).map(([k,v]) => [v,k]));
+
+// ------------------------------------
+// Encoding
+// ------------------------------------
+function encodeCustom(text) {
+    return text.toLowerCase().split("").map(ch => customMap[ch] || "").join(" ").trim();
+}
+
+// ------------------------------------
+// XOR Encryption
+// ------------------------------------
+function xorEncrypt(binaryString, key) {
+    if (!key) return binaryString;
+    const keyBits = [...key].map(c => c.charCodeAt(0).toString(2).padStart(8,"0")).join("");
+
+    let encrypted = "";
+    let pure = binaryString.replace(/ /g,"");
+
+    for (let i = 0; i < pure.length; i++) {
+        const b = pure[i] === "1" ? 1 : 0;
+        const k = keyBits[i % keyBits.length] === "1" ? 1 : 0;
+        encrypted += (b ^ k).toString();
+    }
+    return encrypted;
+}
+
+// ------------------------------------
+// XOR Decryption
+// ------------------------------------
+function xorDecrypt(binaryString, key) {
+    return xorEncrypt(binaryString, key);
+}
+
+// ------------------------------------
+// Decode custom binary blocks
+// ------------------------------------
+function decodeCustom(binary, template) {
+    let chunks = [];
+    let index = 0;
+
+    for (let block of template.split(" ")) {
+        chunks.push(binary.slice(index, index + block.length));
+        index += block.length;
+    }
+
+    return chunks.map(c => reverseMap[c] || "?").join("");
+}
+
+// ------------------------------------
+// UI Functions
+// ------------------------------------
+function sendMessage() {
+    let text = document.getElementById("inputText").value;
+    let key = document.getElementById("key").value;
+
+    const encoded = encodeCustom(text);
+    const encrypted = xorEncrypt(encoded, key);
+
+    // Display grouped 5-bit blocks
+    let grouped = encrypted.match(/.{1,5}/g)?.join(" ") || encrypted;
+
+    document.getElementById("encryptedOutput").textContent = grouped;
+
+    // Store encoded template for later decoding
+    localStorage.setItem("lastTemplate", encoded);
+}
+
+function decryptMessage() {
+    let encrypted = document.getElementById("decryptInput").value.replace(/ /g, "");
+    let key = document.getElementById("key2").value;
+
+    let decrypted = xorDecrypt(encrypted, key);
+
+    let template = localStorage.getItem("lastTemplate") || "";
+    if (!template) {
+        document.getElementById("decodedOutput").textContent = "No previous message structure found.";
+        return;
+    }
+
+    let decoded = decodeCustom(decrypted, template);
+    document.getElementById("decodedOutput").textContent = decoded;
+}
+
+// ------------------------------------
+// Register Service Worker (PWA)
+// ------------------------------------
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+
+</body>
+</html>
+
+
+---
+
+⭐ FILE 2 — manifest.json
+
+{
+  "name": "Binary Messenger",
+  "short_name": "BinaryMsg",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#0a84ff",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+
+> You can create any icon.png you like (a simple 512×512 PNG).
+
+
+
+
+---
+
+⭐ FILE 3 — service-worker.js
+
+self.addEventListener("install", e => {
+  e.waitUntil(
+    caches.open("binary-messenger-cache").then(cache => {
+      return cache.addAll([
+        "index.html",
+        "manifest.json",
+        "icon.png"
+      ]);
+    })
+  );
+});
+
+self.addEventListener("fetch", e => {
+  e.respondWith(
+    caches.match(e.request).then(response => response || fetch(e.request))
+  );
+});
+
+
+---
+
+📱 HOW TO INSTALL ON YOUR TWO PHONES
+
+1. Put all files in one folder:
+
+/binary-messenger/
+  index.html
+  manifest.json
+  service-worker.js
+  icon.png
+
+2. Upload the folder to:
+
+GitHub Pages
+
+Netlify
+
+Vercel
+
+Firebase Hosting
+(ALL free)
+
+
+OR put it in a local server app like “Simple HTTP Server”.
+
+3. Open the link on each phone
+
+When you open the page, your phone will show:
+
+> “Add to Home Screen”
+
+
+
+Tap that → now it becomes a real app.
+
+
+---
+
+📱 HOW TO USE THE APP BETWEEN TWO PHONES
+
+Phone 1:
+
+1. Type message
+
+
+2. Enter key
+
+
+3. Tap Encrypt Message
+
+
+4. Copy binary output
+
+
+5. Send via WhatsApp/SMS/anything
+
+
+
+Phone 2:manifest.json
+{
+  "name": "Binary Messenger",
+  "short_name": "BinaryMsg",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#0a84ff",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+self.addEventListener("install", e => {
+  e.waitUntil(
+    caches.open("binary-messenger-cache").then(cache => {
+      return cache.addAll([
+        "index.html",
+        "manifest.json",
+        "icon.png"
+      ]);
+    })
+  );
+});
+
+self.addEventListener("fetch", e => {
+  e.respondWith(
+    caches.match(e.request).then(response => response || fetch(e.request))
+  );
+});
